@@ -1,0 +1,11 @@
+--- a/drivers/net/wireless/ath/ath11k/ahb.c
++++ b/drivers/net/wireless/ath/ath11k/ahb.c
+@@ -1348,7 +1348,7 @@ static int ath11k_ahb_root_pd_state_notifier(struct notifier_block *nb,
+ 		mutex_unlock(&ath11k_userpd_req_lock);
+ 		break;
+ 	case ATH11K_RPROC_AFTER_POWERUP:
+-		ath11k_dbg(NULL, ATH11K_DBG_AHB, "Root PD is UP\n");
++		pr_debug("ath11k_ahb: root PD is up\n");
+ 		complete(&rproc_info->rootpd_ready);
+ 
+ 		spin_lock_bh(&ath11k_userpd_lock);

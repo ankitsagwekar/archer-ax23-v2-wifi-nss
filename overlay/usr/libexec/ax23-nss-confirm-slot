@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+# Called by nss-dwmac-up after wired ECM, the configured APs, and the
+# existing Wi-Fi NSS post-probe checks have passed.
+[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = tplink,archer-ax23-v2 ]
+grep -qw ubi.mtd=rootfs /proc/cmdline
+[ "$(cat /run/nss-wifi-experiment.state)" = initialized_waiting_for_traffic ]
+[ "$(cat /sys/module/ath11k/parameters/nss_offload)" = 1 ]
+grep -q 'started' /sys/kernel/debug/qca-dwmac-nss/status
+test -d /sys/module/ecm
+test -r /sys/kernel/debug/qca-nss-drv/stats/wifili
+
+case "$(fw_printenv -n tp_boot_idx)" in
+    0) exit 0 ;;
+    1) fw_setenv tp_boot_idx 0 ;;
+    *) exit 1 ;;
+esac
+[ "$(fw_printenv -n tp_boot_idx)" = 0 ]
+logger -t ax23-nss-confirm-slot 'wired and Wi-Fi NSS startup passed; slot 0 selected for normal boot'

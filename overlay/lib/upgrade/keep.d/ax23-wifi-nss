@@ -1,0 +1,5 @@
+/etc/nss/wifi-stage4a-gates
+/etc/nss/wifi-experiment-config.backup
+/etc/nss/keep-slot0-after-wifi-nss
+/lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin
+/lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin

@@ -1,0 +1,36 @@
+--- a/package/nss/nss-tools/files/nss-wifi-experiment
++++ b/package/nss/nss-tools/files/nss-wifi-experiment
+@@ -124,7 +124,7 @@
+ }
+ flow_guard_available() {
+ 	local fw4
+-	fw4="$(path /usr/sbin/fw4)"
++	fw4="$(path /sbin/fw4)"
+ 	grep -q '^NSS_ECM_FLOW_OWNER=/run/nss-ecm-flow-owner$' "$fw4" 2>/dev/null &&
+ 	grep -q '^guarded_start_locked()' "$fw4" 2>/dev/null &&
+ 	grep -q '^serialized_restart()' "$fw4" 2>/dev/null
+@@ -166,18 +166,21 @@
+ 	esac
+ }
+ pbuf_check() {
+-	local extra high wifi root
++	local extra high wifi root expected_extra
+ 	[ "$(board)" = 'tplink,archer-ax23-v2' ] || { say 'pbuf verification is scoped to the AX23 v2'; return 1; }
+ 	memory_profile_check || return 1
+ 	root="$(path /proc/sys/dev/nss/n2hcfg)"
+ 	extra="$(cat "$root/extra_pbuf_core0" 2>/dev/null || true)"
+ 	high="$(cat "$root/n2h_high_water_core0" 2>/dev/null || true)"
+ 	wifi="$(cat "$root/n2h_wifi_pool_buf" 2>/dev/null || true)"
+-	[ "$extra" = 800000 ] && [ "$high" = 16336 ] && [ "$wifi" = 0 ] || {
++	# nss_n2h rounds the 800000-byte request up to whole 4 KiB pages
++	# on the AX23 v2 kernel and exposes the allocated size via sysctl.
++	expected_extra=$(( (800000 + 4095) / 4096 * 4096 ))
++	[ "$extra" = "$expected_extra" ] && [ "$high" = 16336 ] && [ "$wifi" = 0 ] || {
+ 		say "AX23 IPQ5018 256 MiB pbuf values are not active (extra=$extra high_water=$high wifi_pool=$wifi); refusing ath11k NSS probe"
+ 		return 1
+ 	}
+-	say 'AX23 IPQ5018 256 MiB pbuf values verified: extra=800000 high_water=16336 wifi_pool=0'
++	say "AX23 IPQ5018 256 MiB pbuf values verified: extra=$extra high_water=16336 wifi_pool=0"
+ }
+ 
+ safe_config_value() {

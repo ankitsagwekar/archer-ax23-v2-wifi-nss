@@ -1,0 +1,41 @@
+--- a/package/nss/nss-tools/files/nss-dwmac-up
++++ b/package/nss/nss-tools/files/nss-dwmac-up
+@@ -301,8 +301,8 @@
+       [ "$(uci -q get "wireless.$r.disabled")" = 1 ] && continue
+       count=$((count + 1))
+     done
+-    [ "$count" -eq 2 ] || {
+-      echo "ERROR: experimental Wi-Fi NSS requires both AX23 radios enabled in the wireless configuration"
++    [ "$count" -gt 0 ] || {
++      echo "ERROR: experimental Wi-Fi NSS requires at least one enabled AX23 radio"
+       return 1
+     }
+   fi
+@@ -311,14 +311,14 @@
+     echo "wireless config changed while the radios loaded - reloading netifd"
+     ubus call network reload 2>/dev/null || true
+     if [ "$WIFI_ACTIVATION" = experimental ]; then
+-      poll_until 30 wifi_radios_up || { echo "ERROR: both radios did not come up after netifd reload"; return 1; }
++      poll_until 30 wifi_radios_up || { echo "ERROR: an enabled radio did not come up after netifd reload"; return 1; }
+     fi
+     return 0
+   fi
+   poll_until 30 wifi_radios_quiet || echo "WARN: radios still missing or being set up after 30 s"
+   wifi_retry_down
+   if [ "$WIFI_ACTIVATION" = experimental ]; then
+-    wifi_radios_up || { echo "ERROR: both configured radios did not initialize; reboot with wifi_offload=0 for recovery"; return 1; }
++    wifi_radios_up || { echo "ERROR: an enabled radio did not initialize; reboot with wifi_offload=0 for recovery"; return 1; }
+   fi
+   return 0
+ }
+@@ -563,4 +563,10 @@
+     echo "ERROR: Wi-Fi NSS experiment failed post-probe checks; do not unload ath11k live; reboot with wifi_offload=0"
+     exit 1
+   fi
++  if [ -e /etc/nss/keep-slot0-after-wifi-nss ]; then
++    /usr/libexec/ax23-nss-confirm-slot || {
++      echo "WARN: NSS boot was not confirmed; slot 1 remains selected"
++      exit 1
++    }
++  fi
+ fi

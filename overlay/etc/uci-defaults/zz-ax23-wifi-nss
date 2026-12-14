@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+[ "$(board_name)" = tplink,archer-ax23-v2 ] || exit 0
+
+# A restore can supply the board files in /lib/firmware or the firmware
+# packages can supply them in the image. Keep wired management available
+# while the files are missing.
+for radio in IPQ5018 QCN6122; do
+    if [ ! -s "/lib/firmware/ath11k/$radio/hw1.0/board-2.bin" ]; then
+        uci -q set nss.general.wifi_autoload='0'
+        uci -q set nss.general.wifi_offload='0'
+        uci -q commit nss
+        logger -t ax23-wifi-nss 'Wi-Fi is held because the AX23 v2 board files are missing'
+        exit 0
+    fi
+done
+
+# Preserve the measured device's settings. NSS still checks the gate
+# record, firmware, flow ownership, and memory before probing the radios.
+if [ -s /etc/nss/wifi-stage4a-gates ] &&
+   [ -f /etc/nss/keep-slot0-after-wifi-nss ] &&
+   [ "$(uci -q get nss.general.wifi_activation)" = experimental ] &&
+   [ "$(uci -q get nss.general.wifi_offload)" = 1 ]; then
+    exit 0
+fi
+
+uci -q set nss.general.wifi_offload='0'
+uci -q commit nss

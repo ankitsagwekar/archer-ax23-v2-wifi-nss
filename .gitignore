@@ -1,0 +1,9 @@
+/build*/
+*.bin
+*.itb
+*.ubi
+*.tar.gz
+*.pem
+*.key
+*.log
+__pycache__/

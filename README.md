@@ -1,0 +1,59 @@
+# Archer AX23 v2 Wi-Fi NSS
+
+An OpenWrt build for the **TP-Link Archer AX23 v2** with Qualcomm IPQ5018, 256 MiB RAM and a QCN6122 5 GHz radio. It combines the [Sply device port](https://github.com/Sply-Dev/openwrt-archer-ax23-v2), [kuncy7's NSS stack](https://github.com/kuncy7/openwrt-nss-edma) and [john35413's Wi-Fi NSS research](https://github.com/john35413/openwrt-archer-ax23-v2/tree/research/dec11-run3-validation).
+
+## 5 GHz benchmark
+
+Three wired-to-internet test rounds per Wi-Fi NSS mode, using the same phone on channel 149 at 80 MHz. Wired NSS was enabled for both modes.
+
+| Median | Wi-Fi NSS off | Wi-Fi NSS on |
+| --- | ---: | ---: |
+| Download | 114.1 Mbps | 241.8 Mbps |
+| Upload | 95.8 Mbps | 178.5 Mbps |
+| Router CPU during download | 63.3% | 17.5% |
+| Router CPU during upload | 52.8% | 20.4% |
+
+The QCN6122 NSS counters increased by 96,769 transmitted packets and 50,890 delivered receive packets during the ON run. [Method and raw results](benchmarks/README.md)
+
+## Reinstall while preserving slot 1
+
+The release image is for OpenWrt `sysupgrade` on the **AX23 hardware v2**. The public binary requires both AX23 board files in the saved settings archive. Use a known-working slot 1 firmware as the installation source so `sysupgrade` writes its inactive slot 0. Running a normal A/B sysupgrade from slot 0 targets slot 1.
+
+1. From the PC, save settings and the radio board files from the working slot 0. The archive contains private router settings and keys.
+
+   ```sh
+   ./scripts/backup-slot0.sh root@ROUTER_IP ./ax23-private-settings.tar.gz
+   ```
+
+   The helper uses the SSH known-hosts store. Set `AX23_KNOWN_HOSTS_FILE` to use a separate trusted file. The archive also saves any existing Wi-Fi NSS validation record and the boot-confirmation marker.
+
+2. From slot 0, select the existing fallback and reboot. Confirm that SSH works on slot 1 before uploading the image and the private archive. Its LAN address may differ.
+
+   ```sh
+   fw_setenv tp_boot_idx 1
+   reboot
+   ```
+
+3. On slot 1, verify that `/proc/cmdline` contains `ubi.mtd=rootfs_1` and that `fw_printenv -n tp_boot_idx` prints `1`. Upload the release image and archive to `/tmp`, verify the release SHA-256, then use:
+
+   ```sh
+   sysupgrade -T /tmp/ax23-v2-wifi-nss-v1.0.0-public-sysupgrade.bin
+   sysupgrade -f /tmp/ax23-private-settings.tar.gz /tmp/ax23-v2-wifi-nss-v1.0.0-public-sysupgrade.bin
+   ```
+
+4. After reboot, verify `ubi.mtd=rootfs` (slot 0), then run `nss-status` and `fw_printenv -n tp_boot_idx`. The startup service selects slot 1 as the next boot early in Linux startup. With a restored, previously validated Wi-Fi NSS configuration, passing wired ECM and Wi-Fi startup checks selects slot 0 again. A failure after the early selector leaves slot 1 selected for the next reset. For early boot recovery, see the [AX23 v2 recovery guide](https://github.com/Sply-Dev/openwrt-archer-ax23-v2/blob/nss/docs/RFC.md#4-recovery-plan-three-hardware-validated-layers).
+
+For an unvalidated setup, Wi-Fi NSS starts off. The experimental activation helper requires a device-specific validation record, both radio PHYs, and successful firmware, packet-buffer, memory and flow-ownership checks. If the board files are absent, radio autoload is held so wired management stays available.
+
+## Build from source
+
+On a Linux host with the [OpenWrt build prerequisites](https://openwrt.org/docs/guide-developer/toolchain/install-buildsystem):
+
+```sh
+./scripts/build.sh ./build-public
+./scripts/build.sh ./build-local /path/to/IPQ5018-board-2.bin /path/to/QCN6122-board-2.bin
+```
+
+The script checks out the pinned OpenWrt, device-port, NSS and research revisions and package feeds. The public build expects the two device-specific board files in the settings archive. The local build embeds your supplied board files.
+
+The source changes are GPL-2.0. The Qualcomm redistributable firmware in the binary is covered by the notices in [licenses](licenses/).

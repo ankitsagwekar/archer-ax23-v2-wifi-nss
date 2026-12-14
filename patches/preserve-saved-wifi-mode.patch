@@ -1,0 +1,10 @@
+--- a/target/linux/qualcommax/ipq50xx/base-files/etc/uci-defaults/98z-ax23-v08-nss-defaults
++++ b/target/linux/qualcommax/ipq50xx/base-files/etc/uci-defaults/98z-ax23-v08-nss-defaults
+@@ -7,7 +7,6 @@
+ # (ATH11K_NSS is disabled in v0.8; Wi-Fi offload is planned for v0.8.1).
+ nss_init="${AX23_NSS_INIT:-/etc/init.d/nss}"
+ if [ -x "$nss_init" ]; then
+-	uci -q set nss.general.wifi_offload='0'
+ 	# A retained explicit 0 is the user's host-mode rollback choice.
+ 	[ -n "$(uci -q get nss.general.enabled)" ] || uci -q set nss.general.enabled='1'
+ 	uci -q commit nss
