@@ -95,6 +95,65 @@ The release image is for OpenWrt `sysupgrade` on the **AX23 hardware v2**. The p
 
 For an unvalidated setup, Wi-Fi NSS starts off. The experimental activation helper requires a device-specific validation record, both radio PHYs, and successful firmware, packet-buffer, memory and flow-ownership checks. If the board files are absent, radio autoload is held so wired management stays available.
 
+## Recover Wi-Fi after flashing the public image
+
+The public image relies on the AX23 v2's two device-specific `board-2.bin` files. If either is missing at first boot, the radio loader logs `Wi-Fi is held because the AX23 v2 board files are missing` and disables Wi-Fi autoload. Connect to a LAN port to restore the files from a backup made on this router.
+
+### Verify a changed SSH host key without UART
+
+On a trusted Ethernet connection, sign in to the router's LuCI interface. Open **System → Backup / Flash Firmware** and choose **Generate archive** to download a fresh settings backup. Keep that backup private because it includes SSH keys and other settings. [OpenWrt backup documentation](https://openwrt.org/docs/guide-user/troubleshooting/backup_restore)
+
+With the Dropbear tools installed on your PC, derive the fingerprint from the fresh archive:
+
+```sh
+umask 077
+key=$(mktemp)
+tar -xOzf ./fresh-router-backup.tar.gz etc/dropbear/dropbear_ed25519_host_key > "$key" &&
+    dropbearkey -y -f "$key"
+rm -f "$key"
+```
+
+Compare the `SHA256:` fingerprint with the one SSH reports. Update the saved SSH key only if the fingerprints match. If the backup uses a leading `./` on its paths, use the exact entry name listed by `tar -tzf`.
+
+### Restore only the radio board files
+
+Use the **older backup that contains the working radio files**, such as the archive made by `scripts/backup-slot0.sh`. The fresh backup in the previous step is for checking the current SSH key.
+
+```sh
+router=root@ROUTER_IP
+backup=./ax23-private-settings.tar.gz
+board_2g=lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin
+board_5g=lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin
+work=$(mktemp -d)
+tar -xzf "$backup" -C "$work" "$board_2g" "$board_5g" &&
+    tar -C "$work" -czf "$work/boards.tar.gz" "$board_2g" "$board_5g" &&
+    ssh "$router" 'umask 077; cat > /tmp/ax23-boards.tar.gz' < "$work/boards.tar.gz"
+```
+
+Over SSH, check that the router identifies itself as `tplink,archer-ax23-v2`. If either existing board file differs from the backup, inspect the difference before replacing it. For the public v1.0.0 image with radios held because the board files were missing, restore the files and bring up the radios in host mode:
+
+```sh
+test "$(cat /tmp/sysinfo/board_name)" = tplink,archer-ax23-v2 &&
+    tar -xzf /tmp/ax23-boards.tar.gz -C / &&
+    test -s /lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin &&
+    test -s /lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin &&
+    uci set nss.general.wifi_autoload=1 &&
+    uci set nss.general.wifi_offload=0 &&
+    uci commit nss
+```
+
+When those commands succeed and `iw phy` shows no radios, use the public v1.0.0 firmware's host-mode loader without rebooting:
+
+```sh
+. /etc/init.d/nss
+. /lib/nss/functions.sh
+wifi_load 0
+wifi reload
+iw dev
+```
+
+Check **Network → Wireless** in LuCI and enable the desired radio or access point if the saved configuration has it disabled. Confirm that a client can connect. Wi-Fi NSS is a separate activation step that requires the device-specific validation checks. The board-file recovery leaves the firmware slots and boot selector alone.
+
 ## Measure the Low NSS profile's memory savings
 
 Use the [v1.0.0 Low-profile release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0) as the baseline and the [Medium-profile comparison release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0-nss-medium) for the second measurement. Both use the same 256 MiB ath11k Wi-Fi profile with the default saved settings. The comparison image forces Medium for `qca-nss-drv` at each boot because automatic selection uses Low on the AX23 v2. Medium is expected to consume more memory and may leave too little for Wi-Fi NSS to start on a 256 MiB device.
