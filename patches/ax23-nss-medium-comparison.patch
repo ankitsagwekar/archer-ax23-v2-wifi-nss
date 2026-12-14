@@ -1,0 +1,36 @@
+--- a/package/nss/nss-tools/files/functions.sh
++++ b/package/nss/nss-tools/files/functions.sh
+@@ -77,9 +77,21 @@
+ # low profile, 512m and 1g its medium one, auto (or unset) leaves the choice to
+ # the driver - low below 384 MB of RAM, the build's profile otherwise. The
+ # driver takes the parameter when it boots the core, so call this after the
+-# module is loaded and before the first port is armed. Never fails.
++# module is loaded and before the first port is armed.
+ nss_drv_mem_profile() {
+ 	local want n knob=/sys/module/qca_nss_drv/parameters/mem_profile
++
++	# The comparison image changes only the NSS driver profile. Keep the
++	# saved setting for ath11k so both builds use the same Wi-Fi profile.
++	if [ -f /etc/ax23-nss-medium-comparison ]; then
++		if [ -w "$knob" ] && { echo 2 > "$knob"; } 2>/dev/null &&
++		   [ "$(cat "$knob")" = 2 ]; then
++			logger -t nss "AX23 comparison: forced NSS driver memory profile to medium"
++			return 0
++		fi
++		logger -p user.err -t nss "AX23 comparison: could not force NSS driver memory profile to medium"
++		return 1
++	fi
+ 
+ 	want="$(uci -q get nss.general.mem_profile)" || want=''
+ 	case "$want" in
+--- a/package/nss/nss-tools/files/nss-dwmac.init
++++ b/package/nss/nss-tools/files/nss-dwmac.init
+@@ -378,7 +378,7 @@
+ 	# The firmware file is read when nss-dwmac-up arms the first port, so
+ 	# the line picked in uci is handed to the driver here.
+ 	nss_fw_select
+-	nss_drv_mem_profile
++	nss_drv_mem_profile || return 1
+ 	[ -z "$NSS_FW_LINE" ] ||
+ 		logger -t nss "NSS firmware: $(nss_fw_version) (line $NSS_FW_LINE)"
+ 	# The NSS qdiscs and the IGS action depend on qca-nss-drv, so they must

@@ -58,6 +58,21 @@ The release image is for OpenWrt `sysupgrade` on the **AX23 hardware v2**. The p
 
 For an unvalidated setup, Wi-Fi NSS starts off. The experimental activation helper requires a device-specific validation record, both radio PHYs, and successful firmware, packet-buffer, memory and flow-ownership checks. If the board files are absent, radio autoload is held so wired management stays available.
 
+## Measure the Low NSS profile's memory savings
+
+Use the [v1.0.0 Low-profile release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0) as the baseline and the [Medium-profile comparison release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0-nss-medium) for the second measurement. Both use the same 256 MiB ath11k Wi-Fi profile with the default saved settings. The comparison image forces Medium for `qca-nss-drv` at each boot because automatic selection uses Low on the AX23 v2. Medium is expected to consume more memory and may leave too little for Wi-Fi NSS to start on a 256 MiB device.
+
+Follow the slot 1 reinstall procedure above using the comparison image's filename. Take both readings after the same time from boot, with the same radios, clients and workload. Record the NSS status alongside the memory figures to make sure both readings include the same offloads.
+
+```sh
+nss-status
+cat /sys/module/qca_nss_drv/parameters/mem_profile
+dmesg | grep -i 'memory profile'
+grep -E '^(MemTotal|MemAvailable|Slab|SUnreclaim):' /proc/meminfo
+```
+
+The driver parameter should read `2` for Medium. In the baseline, `0` means automatic and the kernel startup log reports the selected profile. Subtract Medium's `MemAvailable` from Low's and divide by 1024 for the estimated MiB Low saves.
+
 ## Build from source
 
 On a Linux host with the [OpenWrt build prerequisites](https://openwrt.org/docs/guide-developer/toolchain/install-buildsystem):
@@ -65,6 +80,7 @@ On a Linux host with the [OpenWrt build prerequisites](https://openwrt.org/docs/
 ```sh
 ./scripts/build.sh ./build-public
 ./scripts/build.sh ./build-local /path/to/IPQ5018-board-2.bin /path/to/QCN6122-board-2.bin
+./scripts/build.sh --nss-medium ./build-medium-public
 ```
 
 The script checks out the pinned OpenWrt, device-port, NSS and research revisions and package feeds. The public build expects the two device-specific board files in the settings archive. The local build embeds your supplied board files.
