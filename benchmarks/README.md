@@ -1,5 +1,20 @@
 # AX23 v2 benchmark
 
+## Wired WAN
+
+The same PC sent traffic through the same AX23 v2 and Jio uplink to the same Cloudflare edge address. Both router Ethernet links negotiated 1 Gbps full duplex. Each measurement used four parallel IPv4 HTTPS connections, transferring 100 MB per download round and 32 MiB per upload round. OpenWrt software and hardware flowtable offloading and packet steering were held off.
+
+| Median of three rounds | Wired NSS off | Wired NSS on |
+| --- | ---: | ---: |
+| Download | 226.4 Mbps | 809.7 Mbps |
+| Upload | 144.1 Mbps | 262.8 Mbps |
+| Router CPU during download | 66.0% | 5.8% |
+| Router CPU during upload | 45.0% | 6.3% |
+
+The firmware mask was `0x2` with NSS on and `0x0` with NSS off. During the ON rounds, the median rise in NSS IPv4 lookup hits was 81,939 for downloads and 32,713 for uploads. The OFF rounds recorded zero. After restoring NSS, a confirmation round measured 826.0 Mbps down and 307.2 Mbps up. The confirmation round is listed separately in the [wired CSV](wired-nss.csv).
+
+## Wi-Fi to WAN
+
 One AX23 v2, one phone, 5 GHz QCN6122, channel 149 and HE80 in both conditions. Each run used four parallel HTTPS transfers from the phone to the Cloudflare edge, transferring 40 MB per download round and 16 MB per upload round. Router CPU usage is aggregate busy time sampled immediately around each transfer. These are Internet-path measurements from one installation.
 
 | Median of three rounds | Wi-Fi NSS off | Wi-Fi NSS on |

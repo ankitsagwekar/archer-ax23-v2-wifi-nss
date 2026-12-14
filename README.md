@@ -2,6 +2,19 @@
 
 An OpenWrt build for the **TP-Link Archer AX23 v2** with Qualcomm IPQ5018, 256 MiB RAM and a QCN6122 5 GHz radio. It combines the [Sply device port](https://github.com/Sply-Dev/openwrt-archer-ax23-v2), [kuncy7's NSS stack](https://github.com/kuncy7/openwrt-nss-edma) and [john35413's Wi-Fi NSS research](https://github.com/john35413/openwrt-archer-ax23-v2/tree/research/dec11-run3-validation).
 
+## Wired WAN benchmark
+
+Three runs per mode from the same Ethernet-connected PC. OpenWrt software flow offloading was disabled in both modes.
+
+| Median | Wired NSS off | Wired NSS on |
+| --- | ---: | ---: |
+| Download | 226.4 Mbps | 809.7 Mbps |
+| Upload | 144.1 Mbps | 262.8 Mbps |
+| Router CPU during download | 66.0% | 5.8% |
+| Router CPU during upload | 45.0% | 6.3% |
+
+Wired NSS made downloads 3.6× faster on this setup. Firmware IPv4 lookup counters advanced during the ON runs and stayed flat during the OFF runs. [Method and raw measurements](benchmarks/README.md#wired-wan)
+
 ## 5 GHz benchmark
 
 Three wired-to-internet test rounds per Wi-Fi NSS mode, using the same phone on channel 149 at 80 MHz. Wired NSS was enabled for both modes.
