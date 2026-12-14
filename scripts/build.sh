@@ -2,9 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 project=$(cd "$(dirname "$0")/.." && pwd)
-nss_profile=NSS_MEM_PROFILE_LOW
 if [[ ${1:-} == --nss-medium ]]; then
-    nss_profile=NSS_MEM_PROFILE_MEDIUM
     shift
 fi
 if [[ $# != 1 && $# != 3 ]]; then
@@ -50,10 +48,8 @@ for patch in wifi-nss-guard-runtime ax23-wifi-nss-persistent-slot preserve-saved
 done
 mkdir -p "$tree/files"
 cp -a "$project/overlay/." "$tree/files/"
-if [[ $nss_profile == NSS_MEM_PROFILE_MEDIUM ]]; then
-    patch -d "$tree" -p1 --no-backup-if-mismatch < "$project/patches/ax23-nss-medium-comparison.patch"
-    printf '%s\n' 'Force the Medium NSS driver memory profile at boot.' > "$tree/files/etc/ax23-nss-medium-comparison"
-fi
+patch -d "$tree" -p1 --no-backup-if-mismatch < "$project/patches/ax23-nss-medium-comparison.patch"
+printf '%s\n' 'Force the Medium NSS driver memory profile at boot.' > "$tree/files/etc/ax23-nss-medium-comparison"
 mkdir -p "$tree/files/usr/share/licenses/ax23-wifi-nss"
 cp "$project"/licenses/*.txt "$tree/files/usr/share/licenses/ax23-wifi-nss/"
 if [[ $# = 3 ]]; then
@@ -67,13 +63,10 @@ cp "$project/config/feeds.conf" feeds.conf
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 cp "$project/config/ax23-wifi-nss.diffconfig" .config
-if [[ $nss_profile == NSS_MEM_PROFILE_MEDIUM ]]; then
-    sed -i 's/^CONFIG_NSS_MEM_PROFILE_LOW=y$/CONFIG_NSS_MEM_PROFILE_MEDIUM=y/' .config
-fi
 make defconfig
 for symbol in TARGET_qualcommax_ipq50xx_DEVICE_tplink_archer-ax23-v2 TARGET_ROOTFS_SQUASHFS \
     ATH11K_NSS_SUPPORT ATH11K_NSS_MEM_PROFILE_256M NSS_DRV_WIFIOFFLOAD_ENABLE \
-    "$nss_profile" NSS_FIRMWARE_VERSION_12_2 PACKAGE_kmod-ath11k-ahb \
+    NSS_MEM_PROFILE_MEDIUM NSS_FIRMWARE_VERSION_12_2 PACKAGE_kmod-ath11k-ahb \
     PACKAGE_nss-tools-dwmac PACKAGE_kmod-qca-nss-ecm; do
     grep -qxF "CONFIG_$symbol=y" .config
 done

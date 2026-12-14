@@ -112,12 +112,13 @@ The driver parameter should read `2` for Medium. In the baseline, `0` means auto
 
 ## Build from source
 
+The `miduum` branch builds the Medium NSS driver profile by default and forces it at boot. The [`main` branch](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/tree/main#build-from-source) defaults to Low with the same build command.
+
 On a Linux host with the [OpenWrt build prerequisites](https://openwrt.org/docs/guide-developer/toolchain/install-buildsystem):
 
 ```sh
-./scripts/build.sh ./build-public
-./scripts/build.sh ./build-local /path/to/IPQ5018-board-2.bin /path/to/QCN6122-board-2.bin
-./scripts/build.sh --nss-medium ./build-medium-public
+./scripts/build.sh ./build-medium-public
+./scripts/build.sh ./build-medium-local /path/to/IPQ5018-board-2.bin /path/to/QCN6122-board-2.bin
 ```
 
 The script checks out the pinned OpenWrt, device-port, NSS and research revisions and package feeds. The public build expects the two device-specific board files in the settings archive. The local build embeds your supplied board files.
