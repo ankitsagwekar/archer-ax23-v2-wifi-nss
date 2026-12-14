@@ -10,6 +10,54 @@ Use Ethernet for setup, then enable and configure Wi-Fi in **Network → Wireles
 
 The published v1.0.0 images predate automatic generation and still require both board files in a backup. [v1.0.0 release notes](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0)
 
+## Reinstall while preserving slot 1
+
+Use this procedure on an **Archer AX23 v2 already running OpenWrt**. To install into **slot 0**, boot **slot 1** before flashing. Sysupgrade writes the inactive slot. Starting the flash from slot 0 would write slot 1. [v1.0.1 ART release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.1-art)
+
+1. **Back up the settings you want to keep.** Connect your PC to an AX23 LAN port. If you want to keep slot 0's settings, run this on slot 0, then copy the archive from the router to your PC. Keep it private because it can contain settings and SSH keys.
+
+   ```sh
+   sysupgrade -b /tmp/ax23-settings.tar.gz
+   ```
+
+2. **Boot slot 1.** If you are currently in slot 0, run the following over SSH. Skip the switch if slot 1 is already running. Reconnect over Ethernet after boot. The LAN address may differ between slots.
+
+   ```sh
+   fw_setenv tp_boot_idx 1 && reboot
+   ```
+
+3. **Check both slot indicators before flashing.** Continue only when the first command prints `ubi.mtd=rootfs_1` and the second prints `1`.
+
+   ```sh
+   tr ' ' '\n' </proc/cmdline | grep '^ubi.mtd='
+   fw_printenv -n tp_boot_idx
+   ```
+
+4. **Install the ART sysupgrade image from slot 1.** Download the `-sysupgrade.bin` and `SHA256SUMS`. On your PC, run `sha256sum -c SHA256SUMS` in the download directory. Copy the verified image and your chosen backup to `/tmp` on the router. These commands check the model, running slot, next-boot selector, and image compatibility before restoring the selected settings archive and flashing slot 0.
+
+   ```sh
+   image=/tmp/ax23-v2-wifi-nss-v1.0.1-art-public-sysupgrade.bin
+   test "$(cat /tmp/sysinfo/board_name)" = tplink,archer-ax23-v2 &&
+       grep -qw ubi.mtd=rootfs_1 /proc/cmdline &&
+       test "$(fw_printenv -n tp_boot_idx)" = 1 &&
+       sysupgrade -T "$image" &&
+       sysupgrade -f /tmp/ax23-settings.tar.gz "$image"
+   ```
+
+   If you use LuCI instead, upload the same sysupgrade file from slot 1 and leave **Force upgrade** off. LuCI's **Keep settings** carries over the settings of slot 1. Use the SSH method above to restore settings explicitly from slot 0.
+
+5. **Verify slot 0 after the radios initialize.** The running slot should be `ubi.mtd=rootfs`, the next-boot selector should print `0`, and `iw phy` should show both radios.
+
+   ```sh
+   tr ' ' '\n' </proc/cmdline | grep '^ubi.mtd='
+   fw_printenv -n tp_boot_idx
+   iw phy | grep '^Wiphy'
+   ```
+
+   Early boot temporarily selects slot 1 as fallback. The corrected ART build selects slot 0 for the next boot after LAN and the host-mode Wi-Fi radios are ready. Experimental Wi-Fi NSS uses its own health checks. Once the selector reads `0`, use **Reboot** to test persistence.
+
+A fresh setup can have both radios detected and both access points disabled. To broadcast an SSID, configure the network name and password in **LuCI → Network → Wireless** and enable the desired network.
+
 ## Wired WAN benchmark
 
 Three runs per mode from the same Ethernet-connected PC. OpenWrt software flow offloading was disabled in both modes.
@@ -36,36 +84,6 @@ Three wired-to-internet test rounds per Wi-Fi NSS mode, using the same phone on 
 
 The QCN6122 NSS counters increased by 96,769 transmitted packets and 50,890 delivered receive packets during the ON run. [Method and raw results](benchmarks/README.md)
 
-## Reinstall while preserving slot 1
-
-The release image is for OpenWrt `sysupgrade` on the **AX23 hardware v2**. The public binary requires both AX23 board files in the saved settings archive. Use a known-working slot 1 firmware as the installation source so `sysupgrade` writes its inactive slot 0. Running a normal A/B sysupgrade from slot 0 targets slot 1.
-
-1. From the PC, save settings and the radio board files from the working slot 0. The archive contains private router settings and keys.
-
-   ```sh
-   ./scripts/backup-slot0.sh root@ROUTER_IP ./ax23-private-settings.tar.gz
-   ```
-
-   The helper uses the SSH known-hosts store. Set `AX23_KNOWN_HOSTS_FILE` to use a separate trusted file. The archive also saves any existing Wi-Fi NSS validation record and the boot-confirmation marker.
-
-2. From slot 0, select the existing fallback and reboot. Confirm that SSH works on slot 1 before uploading the image and the private archive. Its LAN address may differ.
-
-   ```sh
-   fw_setenv tp_boot_idx 1
-   reboot
-   ```
-
-3. On slot 1, verify that `/proc/cmdline` contains `ubi.mtd=rootfs_1` and that `fw_printenv -n tp_boot_idx` prints `1`. Upload the release image and archive to `/tmp`, verify the release SHA-256, then use:
-
-   ```sh
-   sysupgrade -T /tmp/ax23-v2-wifi-nss-v1.0.0-public-sysupgrade.bin
-   sysupgrade -f /tmp/ax23-private-settings.tar.gz /tmp/ax23-v2-wifi-nss-v1.0.0-public-sysupgrade.bin
-   ```
-
-4. After reboot, verify `ubi.mtd=rootfs` (slot 0), then run `nss-status` and `fw_printenv -n tp_boot_idx`. The startup service selects slot 1 as the next boot early in Linux startup. With a restored, previously validated Wi-Fi NSS configuration, passing wired ECM and Wi-Fi startup checks selects slot 0 again. A failure after the early selector leaves slot 1 selected for the next reset. For early boot recovery, see the [AX23 v2 recovery guide](https://github.com/Sply-Dev/openwrt-archer-ax23-v2/blob/nss/docs/RFC.md#4-recovery-plan-three-hardware-validated-layers).
-
-For an unvalidated setup, Wi-Fi NSS starts off. The experimental activation helper requires a device-specific validation record, both radio PHYs, and successful firmware, packet-buffer, memory and flow-ownership checks. If the board files are absent, radio autoload is held so wired management stays available.
-
 ## Measure the Low NSS profile's memory savings
 
 Use the [v1.0.0 Low-profile release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0) as the baseline and the [Medium-profile comparison release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0-nss-medium) for the second measurement. Both use the same 256 MiB ath11k Wi-Fi profile with the default saved settings. The comparison image forces Medium for `qca-nss-drv` at each boot because automatic selection uses Low on the AX23 v2. Medium is expected to consume more memory and may leave too little for Wi-Fi NSS to start on a 256 MiB device.
@@ -91,6 +109,6 @@ On a Linux host with the [OpenWrt build prerequisites](https://openwrt.org/docs/
 ./scripts/build.sh --nss-medium ./build-medium-public
 ```
 
-The script checks out the pinned OpenWrt, device-port, NSS and research revisions and package feeds. The public build expects the two device-specific board files in the settings archive. The local build embeds your supplied board files.
+The script checks out the pinned OpenWrt, device-port, NSS and research revisions and package feeds. The public build generates missing board files from the router’s factory ART data. The optional private build embeds the supplied files.
 
 The source changes are GPL-2.0. The Qualcomm redistributable firmware in the binary is covered by the notices in [licenses](licenses/).
