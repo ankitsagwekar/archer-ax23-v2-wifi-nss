@@ -28,6 +28,43 @@ Three wired-to-internet test rounds per Wi-Fi NSS mode, using the same phone on 
 
 The QCN6122 NSS counters increased by 96,769 transmitted packets and 50,890 delivered receive packets during the ON run. [Method and raw results](benchmarks/README.md)
 
+## Low vs Medium NSS benchmarks
+
+Both profiles ran on the same 256 MiB Archer AX23 v2 with wired NSS and Wi-Fi NSS active. Both selected the 256 MiB `ath11k` profile. The driver boot log reported a configured capacity of 512 connections per IP family on Low and 2,048 on Medium. These tests did not measure connection capacity under saturation.
+
+### Available RAM
+
+| Median `MemAvailable` | Low | Medium | RAM saved by Low |
+| --- | ---: | ---: | ---: |
+| Idle | 68.8 MiB | 57.5 MiB | 11.3 MiB |
+| Under wired download load | 68.9 MiB | 57.4 MiB | 11.5 MiB |
+
+The load comparison uses two completed rounds per profile with the phone connected and four parallel rate-limited wired downloads. The test server rate-limited Medium's third round, so both third rounds were excluded. The profiles were sampled at different uptimes.
+
+### Wired WAN speed and router CPU
+
+| Median | Low | Medium |
+| --- | ---: | ---: |
+| Download | 687.7 Mbps | 648.8 Mbps |
+| Upload | 518.5 Mbps | 388.5 Mbps |
+| Router CPU during download | 5.4% | 5.3% |
+| Router CPU during upload | 9.8% | 6.7% |
+
+The Ethernet-connected PC used four parallel transfers per direction. Low ran three rounds. Medium ran three before Low and three after it. The firmware's IPv4 lookup-hit counter advanced during every completed transfer block on both profiles, confirming wired NSS offload. Upload throughput varied substantially, and Medium's lower upload CPU coincided with lower throughput.
+
+### Local 5 GHz speed and router CPU
+
+| Median | Low | Medium |
+| --- | ---: | ---: |
+| Download to phone | 236.3 Mbps | 198.4 Mbps |
+| Upload from phone | 139.3 Mbps | 134.3 Mbps |
+| Router CPU during download | 3.4% | 3.8% |
+| Router CPU during upload | 2.4% | 2.0% |
+
+The same phone used channel 149 at 80 MHz and transferred data to and from a wired PC on the LAN. Low had three rounds. Medium had six rounds across two runs. The phone's reported signal was **−57 dBm at the start of Low** and **−72 and −74 dBm at the start of Medium's two runs**. All runs ended at approximately −80 dBm. Low's stronger starting signal limits what the download difference says about the NSS profile itself.
+
+Wi-Fi NSS was active on both profiles. The QCN6122 firmware counted about **46,000 transmitted packets per download round** and **47,000 received packets delivered per upload round** on each profile.
+
 ## Reinstall while preserving slot 1
 
 The release image is for OpenWrt `sysupgrade` on the **AX23 hardware v2**. The public binary requires both AX23 board files in the saved settings archive. Use a known-working slot 1 firmware as the installation source so `sysupgrade` writes its inactive slot 0. Running a normal A/B sysupgrade from slot 0 targets slot 1.
