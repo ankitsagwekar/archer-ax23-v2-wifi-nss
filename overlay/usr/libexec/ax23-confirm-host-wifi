@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = tplink,archer-ax23-v2 ] || exit 0
+grep -qw ubi.mtd=rootfs /proc/cmdline || exit 0
+# Experimental Wi-Fi NSS has its own post-probe confirmation.
+[ "$(uci -q get nss.general.wifi_offload)" = 0 ] || exit 0
+[ "$(uci -q get nss.general.wifi_autoload)" != 0 ] || exit 0
+
+host_wifi_ready() {
+    local phy device ipq5018=0 qcn6122=0
+    [ "$(cat /sys/module/ath11k/parameters/nss_offload 2>/dev/null)" = 0 ] || return 1
+    for phy in /sys/class/ieee80211/phy*/device; do
+        device="$(readlink -f "$phy")" || continue
+        case "$device" in
+            */c000000.wifi) ipq5018=1 ;;
+            */b00a040.wifi) qcn6122=1 ;;
+        esac
+    done
+    [ "$ipq5018$qcn6122" = 11 ] || return 1
+    [ "$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.up')" = true ] || return 1
+    [ "$(uci -q get nss.general.enabled)" = 0 ] || {
+        grep -q started /sys/kernel/debug/qca-dwmac-nss/status 2>/dev/null &&
+            [ -d /sys/module/ecm ]
+    }
+}
+
+remaining=36
+while [ "$remaining" -gt 0 ]; do
+    if host_wifi_ready && [ "$(uci -q get nss.general.wifi_offload)" = 0 ]; then
+        case "$(fw_printenv -n tp_boot_idx 2>/dev/null)" in
+            0) exit 0 ;;
+            1) fw_setenv tp_boot_idx 0 && [ "$(fw_printenv -n tp_boot_idx)" = 0 ] || exit 1 ;;
+            *) exit 1 ;;
+        esac
+        logger -t ax23-trial-fallback 'LAN and both host Wi-Fi radios are ready; slot 0 selected for normal boot'
+        exit 0
+    fi
+    remaining=$((remaining - 1))
+    sleep 3
+done
+logger -t ax23-trial-fallback 'host Wi-Fi startup was not confirmed; slot 1 remains selected'

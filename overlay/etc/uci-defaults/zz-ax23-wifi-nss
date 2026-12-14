@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -e
 [ "$(board_name)" = tplink,archer-ax23-v2 ] || exit 0
 
 # Both the firmware image and a settings restore can supply board files.

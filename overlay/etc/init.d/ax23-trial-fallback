@@ -15,9 +15,12 @@ boot() {
     if [ "$next_slot" = 0 ] && fw_setenv tp_boot_idx 1 &&
        [ "$(fw_printenv -n tp_boot_idx 2>/dev/null)" = 1 ]; then
         logger -t ax23-trial-fallback 'slot 1 selected for the next boot'
+        next_slot=1
+    fi
+    if [ "$next_slot" = 1 ]; then
+        /usr/libexec/ax23-confirm-host-wifi </dev/null >/dev/null 2>&1 &
         return 0
     fi
-    [ "$next_slot" = 1 ] && return 0
 
     logger -p user.err -t ax23-trial-fallback 'could not select slot 1; radio autoload held for this boot'
     uci -q set nss.general.wifi_offload=0
