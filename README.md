@@ -2,6 +2,14 @@
 
 An OpenWrt build for the **TP-Link Archer AX23 v2** with Qualcomm IPQ5018, 256 MiB RAM and a QCN6122 5 GHz radio. It combines the [Sply device port](https://github.com/Sply-Dev/openwrt-archer-ax23-v2), [kuncy7's NSS stack](https://github.com/kuncy7/openwrt-nss-edma) and [john35413's Wi-Fi NSS research](https://github.com/john35413/openwrt-archer-ax23-v2/tree/research/dec11-run3-validation).
 
+## Wi-Fi on builds with ART board-file generation
+
+On first boot and after a factory reset, these builds create any missing radio board files by reading the AX23 v2's factory `0:ART` partition. They validate the factory checksums before creating the files. Existing board files take precedence. The firmware never writes to `0:ART`.
+
+Use Ethernet for setup, then enable and configure Wi-Fi in **Network → Wireless** in LuCI. Ordinary Wi-Fi starts in host mode on a fresh configuration. Wi-Fi NSS still requires the device-specific validation checks. If factory data is missing, unreadable, or invalid, the firmware keeps wired access available and holds Wi-Fi until valid board files are restored.
+
+The published v1.0.0 images predate automatic generation and still require both board files in a backup. [v1.0.0 release notes](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.0)
+
 ## Wired WAN benchmark
 
 Three runs per mode from the same Ethernet-connected PC. OpenWrt software flow offloading was disabled in both modes.
