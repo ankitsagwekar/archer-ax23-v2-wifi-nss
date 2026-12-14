@@ -7,3 +7,5 @@
 *.key
 *.log
 __pycache__/
+
+!/overlay/lib/firmware/qca-nss0.bin
