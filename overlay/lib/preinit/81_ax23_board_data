@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+ax23_preinit_board_data() {
+    [ "$(board_name)" = tplink,archer-ax23-v2 ] || return 0
+    . /lib/functions/ax23-board-data.sh
+    ax23_board_data || printf '%s\n' 'AX23 v2: could not generate Wi-Fi board files from 0:ART' >&2
+}
+
+# The persistent root and restored settings are available after 80_mount_root.
+# Initramfs branches out of preinit_main before that hook.
+boot_hook_add preinit_main ax23_preinit_board_data
+boot_hook_add initramfs ax23_preinit_board_data

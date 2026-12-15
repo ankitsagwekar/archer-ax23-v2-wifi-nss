@@ -1,6 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
 
+[ -f /tmp/ax23-trial-active ] || exit 0
+
 [ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = tplink,archer-ax23-v2 ] || exit 0
 grep -qw ubi.mtd=rootfs /proc/cmdline || exit 0
 # Experimental Wi-Fi NSS has its own post-probe confirmation.
@@ -29,10 +31,11 @@ remaining=36
 while [ "$remaining" -gt 0 ]; do
     if host_wifi_ready && [ "$(uci -q get nss.general.wifi_offload)" = 0 ]; then
         case "$(fw_printenv -n tp_boot_idx 2>/dev/null)" in
-            0) exit 0 ;;
+            0) ;;
             1) fw_setenv tp_boot_idx 0 && [ "$(fw_printenv -n tp_boot_idx)" = 0 ] || exit 1 ;;
             *) exit 1 ;;
         esac
+        rm /tmp/ax23-trial-active
         logger -t ax23-trial-fallback 'LAN and both host Wi-Fi radios are ready; slot 0 selected for normal boot'
         exit 0
     fi

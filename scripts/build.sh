@@ -45,7 +45,7 @@ sh "$research/research/wifi-nss-ref-b/dts-candidate/make-candidate.sh" \
 cp "$work"/candidate-dts/*.dts* "$tree/$dts/"
 cp -a "$research/package/nss/nss-tools/." "$tree/package/nss/nss-tools/"
 cp "$project"/patches/999-999-06-*.patch "$tree/package/kernel/mac80211/patches/nss-extra/ath11k/"
-for patch in wifi-nss-guard-runtime ax23-wifi-nss-persistent-slot preserve-saved-wifi-mode; do
+for patch in wifi-nss-guard-runtime ax23-wifi-nss-persistent-slot preserve-saved-wifi-mode ax23-arm-upgrade-trial; do
     patch -d "$tree" -p1 --no-backup-if-mismatch < "$project/patches/$patch.patch"
 done
 mkdir -p "$tree/files"

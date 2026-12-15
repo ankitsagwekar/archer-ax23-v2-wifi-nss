@@ -86,18 +86,23 @@ ax23_board_prepare() (
             rm -f "$staged"
             exit 1
         fi
-        logger -t ax23-wifi-nss "Generated $chip board-2.bin from 0:ART"
+        logger -t ax23-wifi-nss "Generated $chip board-2.bin from 0:ART" || :
     done
 )
 
+ax23_board_files_present() {
+    local firmware=/lib/firmware/ath11k
+    [ -s "$firmware/IPQ5018/hw1.0/board-2.bin" ] &&
+        [ -s "$firmware/QCN6122/hw1.0/board-2.bin" ]
+}
+
 ax23_board_data() {
-    local firmware=/lib/firmware/ath11k index art
-    [ ! -s "$firmware/IPQ5018/hw1.0/board-2.bin" ] ||
-        [ ! -s "$firmware/QCN6122/hw1.0/board-2.bin" ] || return 0
+    local index art
+    ax23_board_files_present && return 0
 
     index=$(find_mtd_index '0:ART')
     case "$index" in ''|*[!0-9]*) return 1 ;; esac
     art="/dev/mtd${index}ro"
     [ -c "$art" ] || return 1
-    ax23_board_prepare "$art" "$firmware"
+    ax23_board_prepare "$art" /lib/firmware/ath11k
 }

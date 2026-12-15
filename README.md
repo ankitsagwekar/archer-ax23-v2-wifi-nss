@@ -4,7 +4,7 @@ An OpenWrt build for the **TP-Link Archer AX23 v2** with Qualcomm IPQ5018, 256 M
 
 ## Wi-Fi on builds with ART board-file generation
 
-On first boot and after a factory reset, these builds create any missing radio board files by reading the AX23 v2's factory `0:ART` partition. They validate the factory checksums before creating the files. Existing board files take precedence. The firmware never writes to `0:ART`.
+During preinit, before the regular Wi-Fi modules load, the firmware creates any missing radio board files by reading the AX23 v2's factory `0:ART` partition. The installed firmware runs this after the overlay and any saved settings are restored. Initramfs runs it through its own preinit hook. Both validate the factory checksums before creating the files. Existing board files take precedence. The firmware never writes to `0:ART`.
 
 Use Ethernet for setup, then enable and configure Wi-Fi in **Network → Wireless** in LuCI. Ordinary Wi-Fi starts in host mode on a fresh configuration. Wi-Fi NSS still requires the device-specific validation checks. If factory data is missing, unreadable, or invalid, the firmware keeps wired access available and holds Wi-Fi until valid board files are restored.
 
@@ -54,7 +54,9 @@ Use this procedure on an **Archer AX23 v2 already running OpenWrt**. To install 
    iw phy | grep '^Wiphy'
    ```
 
-   Early boot temporarily selects slot 1 as fallback. The corrected ART build selects slot 0 for the next boot after LAN and the host-mode Wi-Fi radios are ready. Experimental Wi-Fi NSS uses its own health checks. Once the selector reads `0`, use **Reboot** to test persistence.
+   With current source builds on both slots, upgrading into slot 0 arms a one-shot trial. During that trial, early boot selects slot 1 as fallback. The health check selects slot 0 again once LAN and the host-mode Wi-Fi radios are ready. Experimental Wi-Fi NSS uses its own health checks. A normal reboot leaves the boot selector alone.
+
+   An older updater, including the published v1.0.1 ART image, cannot arm that marker. If you are installing a newer build from an older slot 1 and want the one-shot fallback check, run `fw_setenv ax23_trial_pending 1` on slot 1 after verifying the image and before starting the upgrade. To explicitly trial an already installed slot 0, set that marker and select slot 0 before rebooting.
 
 A fresh setup can have both radios detected and both access points disabled. To broadcast an SSID, configure the network name and password in **LuCI → Network → Wireless** and enable the desired network.
 

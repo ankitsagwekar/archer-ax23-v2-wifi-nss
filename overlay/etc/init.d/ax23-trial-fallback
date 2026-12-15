@@ -11,13 +11,19 @@ boot() {
         *) return 0 ;;
     esac
 
+    [ "$(fw_printenv -n ax23_trial_pending 2>/dev/null)" = 1 ] || return 0
     next_slot=$(fw_printenv -n tp_boot_idx 2>/dev/null)
-    if [ "$next_slot" = 0 ] && fw_setenv tp_boot_idx 1 &&
-       [ "$(fw_printenv -n tp_boot_idx 2>/dev/null)" = 1 ]; then
-        logger -t ax23-trial-fallback 'slot 1 selected for the next boot'
-        next_slot=1
-    fi
-    if [ "$next_slot" = 1 ]; then
+    [ "$next_slot" = 0 ] || return 0
+
+    # Consume the pending trial while selecting fallback in one env write.
+    if fw_setenv -s - <<-EOF &&
+	tp_boot_idx 1
+	ax23_trial_pending 0
+	EOF
+       [ "$(fw_printenv -n tp_boot_idx 2>/dev/null)" = 1 ] &&
+       [ "$(fw_printenv -n ax23_trial_pending 2>/dev/null)" = 0 ] &&
+       touch /tmp/ax23-trial-active; then
+        logger -t ax23-trial-fallback 'slot 1 selected for the next boot during the slot 0 trial'
         /usr/libexec/ax23-confirm-host-wifi </dev/null >/dev/null 2>&1 &
         return 0
     fi

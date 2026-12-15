@@ -2,11 +2,10 @@
 set -e
 [ "$(board_name)" = tplink,archer-ax23-v2 ] || exit 0
 
-# Both the firmware image and a settings restore can supply board files.
-# Generate any missing files before the wireless driver probes.
-. /lib/functions.sh
+# Preinit supplies missing board files. Hold NSS radio startup if they
+# are still missing, including on a failed ART read.
 . /lib/functions/ax23-board-data.sh
-if ! ax23_board_data; then
+if ! ax23_board_files_present; then
     uci -q set nss.general.wifi_autoload='0'
     uci -q set nss.general.wifi_offload='0'
     uci -q commit nss
