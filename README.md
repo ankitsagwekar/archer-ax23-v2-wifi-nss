@@ -12,7 +12,7 @@ The published v1.0.0 images predate automatic generation and still require both 
 
 ## Reinstall while preserving slot 1
 
-Use this procedure on an **Archer AX23 v2 already running OpenWrt**. To install into **slot 0**, boot **slot 1** before flashing. Sysupgrade writes the inactive slot. Starting the flash from slot 0 would write slot 1. [v1.0.2 preinit release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.2-preinit)
+Use this procedure on an **Archer AX23 v2 already running OpenWrt**. To install into **slot 0**, boot **slot 1** before flashing. Sysupgrade writes the inactive slot. Starting the flash from slot 0 would write slot 1. [v1.0.3 PPPoE release](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.3-pppoe)
 
 1. **Back up the settings you want to keep.** Connect your PC to an AX23 LAN port. If you want to keep slot 0's settings, run this on slot 0, then copy the archive from the router to your PC. Keep it private because it can contain settings and SSH keys.
 
@@ -36,7 +36,7 @@ Use this procedure on an **Archer AX23 v2 already running OpenWrt**. To install 
 4. **Install the ART sysupgrade image from slot 1.** Download the `-sysupgrade.bin` and `SHA256SUMS`. On your PC, run `sha256sum -c SHA256SUMS` in the download directory. Copy the verified image and your chosen backup to `/tmp` on the router. These commands check the model, running slot, next-boot selector, and image compatibility before restoring the selected settings archive and flashing slot 0.
 
    ```sh
-   image=/tmp/ax23-v2-wifi-nss-v1.0.2-preinit-sysupgrade.bin
+   image=/tmp/ax23-v2-wifi-nss-v1.0.3-pppoe-sysupgrade.bin
    test "$(cat /tmp/sysinfo/board_name)" = tplink,archer-ax23-v2 &&
        grep -qw ubi.mtd=rootfs_1 /proc/cmdline &&
        test "$(fw_printenv -n tp_boot_idx)" = 1 &&
@@ -70,7 +70,7 @@ For the armed upgrade, slot 1's older updater was armed manually before flashing
 
 ## U-Boot RAM image and factory UBI
 
-The read-only initramfs `.itb` boots from RAM via the AX23 v2 U-Boot console over UART/TFTP. All 16 flash partitions in its device tree are read-only. The matching factory `.ubi` is the inactive-slot payload for the factory installation procedure. Use the `-sysupgrade.bin` for LuCI and SSH sysupgrade. The RAM FIT and factory UBI passed offline checks. Hardware boot of the RAM FIT still needs UART access. [AX23 v2 U-Boot and factory installation guide](https://github.com/Sply-Dev/openwrt-archer-ax23-v2/blob/nss/docs/RFC.md)
+The v1.0.2 preinit release provides both files. Its read-only initramfs `.itb` boots from RAM via the AX23 v2 U-Boot console over UART/TFTP. All 16 flash partitions in its device tree are read-only. The matching factory `.ubi` is the inactive-slot payload for the factory installation procedure. Use the `-sysupgrade.bin` for LuCI and SSH sysupgrade. The RAM FIT and factory UBI passed offline checks. Hardware boot of the RAM FIT still needs UART access. [v1.0.2 preinit assets](https://github.com/ankitsagwekar/archer-ax23-v2-wifi-nss/releases/tag/v1.0.2-preinit) · [AX23 v2 U-Boot and factory installation guide](https://github.com/Sply-Dev/openwrt-archer-ax23-v2/blob/nss/docs/RFC.md)
 
 ## Wired WAN benchmark
 
@@ -84,6 +84,19 @@ Three runs per mode from the same Ethernet-connected PC. OpenWrt software flow o
 | Router CPU during upload | 45.0% | 6.3% |
 
 Wired NSS made downloads 3.6× faster on this setup. Firmware IPv4 lookup counters advanced during the ON runs and stayed flat during the OFF runs. [Method and raw measurements](benchmarks/README.md#wired-wan)
+
+## PPPoE NSS offload test
+
+The v1.0.3 public sysupgrade includes `kmod-qca-nss-drv-pppoe`. On the test AX23 v2, the v1.0.2 build without that module recorded zero accelerated IPv4 flows and zero firmware IPv4 lookup hits during an 8 MiB wired download over PPPoE.
+
+After installing the module on v1.0.2 and rebooting, NSS automatically registered `pppoe-wan`. During a 15.8 MiB IPv4 HTTPS download from a wired client, the firmware counters advanced as follows.
+
+| NSS counter | Before | After | Increase |
+| --- | ---: | ---: | ---: |
+| IPv4 lookup hits | 15,178 | 28,003 | 12,825 |
+| PPPoE RX bytes | 10,473,260 | 27,730,987 | 17,257,727 |
+
+The counters include any other traffic during the download interval. The test verified IPv4 PPPoE offload and automatic module loading after reboot. The router's settings, slot 1 and stored boot environment had matching SHA-256 hashes before and after the test. The full v1.0.3 image passed the router's sysupgrade compatibility check and contains the same module binary tested on v1.0.2. If you already installed that module on v1.0.2, it stays installed across ordinary reboots. The new image includes it in the base firmware so it is available after a factory reset.
 
 ## 5 GHz benchmark
 

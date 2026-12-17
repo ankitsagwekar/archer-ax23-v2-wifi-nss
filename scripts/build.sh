@@ -74,7 +74,7 @@ make defconfig
 for symbol in TARGET_qualcommax_ipq50xx_DEVICE_tplink_archer-ax23-v2 TARGET_ROOTFS_SQUASHFS \
     ATH11K_NSS_SUPPORT ATH11K_NSS_MEM_PROFILE_256M NSS_DRV_WIFIOFFLOAD_ENABLE \
     "$nss_profile" NSS_FIRMWARE_VERSION_12_2 PACKAGE_kmod-ath11k-ahb \
-    PACKAGE_nss-tools-dwmac PACKAGE_kmod-qca-nss-ecm; do
+    PACKAGE_nss-tools-dwmac PACKAGE_kmod-qca-nss-ecm PACKAGE_kmod-qca-nss-drv-pppoe; do
     grep -qxF "CONFIG_$symbol=y" .config
 done
 make -j"${JOBS:-$(nproc)}"
