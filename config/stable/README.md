@@ -51,6 +51,17 @@ Slot 1 booted successfully as fallback. Both access points came up, including
   the PPPoE manager were active, and all non-NSS configuration files matched
   their pre-test checksums.
 
+#### IPv6 prefix delegation over PPPoE
+
+On the tested PPPoE connection, OpenWrt sent a DHCPv6 IA_PD request. The
+server replied with status 6 (`NoPrefixAvail`) for both the automatic request
+and an explicit /64 hint. The router could reach public IPv6 endpoints from
+its WAN address. OpenWrt's temporary prefix-extension test gave a wired LAN
+client a public address and default route, but IPv6 ping and HTTPS from
+that client failed. IPv4 HTTPS passed after the original settings were
+restored. This image keeps the standard DHCPv6 behavior. Routed LAN IPv6
+requires a prefix delegated or otherwise routed to the router by the ISP.
+
 For later releases, track updates to Linux 6.18 and the NSS wireless stack
 separately from updates to OpenWrt userspace. Build and test the kernel,
 ath11k, wired NSS and PPPoE against each release. Use kernel modules built
