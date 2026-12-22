@@ -138,4 +138,12 @@ On a Linux host with the [OpenWrt build prerequisites](https://openwrt.org/docs/
 
 The script checks out the pinned OpenWrt, device-port, NSS and research revisions and package feeds. The public build generates missing board files from the router’s factory ART data. The optional private build embeds the supplied files.
 
+To select a future upstream stable release, run:
+
+```sh
+./scripts/build.sh --stable latest ./build-stable
+```
+
+Use `--stable v25.12.7` to select OpenWrt v25.12.7 userspace with the AX23 v2 Linux 6.18 NSS port. Low is the default NSS memory profile. Add `--nss-medium` for Medium. The script puts the versioned sysupgrade and `SHA256SUMS` in the build directory. If the selected tag has no matching profile, the script stops before building. Use modules built alongside the custom firmware. [Stable build profiles](config/stable/README.md)
+
 The source changes are GPL-2.0. The Qualcomm redistributable firmware in the binary is covered by the notices in [licenses](licenses/).
